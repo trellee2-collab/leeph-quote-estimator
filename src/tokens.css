@@ -1,0 +1,39 @@
+/* Leeph Studio motion tokens — CSS
+ * Source of truth for named durations/easings. Never paste raw cubic-bezier() or ms in components.
+ * Pair with motion/tokens.ts for JS / Motion / Framer code components.
+ */
+
+:root {
+  /* Durations — use var(--t-*) only */
+  --t-instant: 80ms;   /* keypress, toggle thumb */
+  --t-press: 140ms;    /* button press / release */
+  --t-hover: 180ms;    /* color / underline hover */
+  --t-ui: 240ms;       /* menus, popovers, small UI travel */
+  --t-panel: 360ms;    /* drawers, dialogs, sheet open */
+  --t-reveal: 800ms;   /* section / line reveals */
+  --t-open: 1200ms;    /* picture openings, clip wipes, hero settle */
+  --t-exit-ratio: 0.7; /* exits ≈ 70% of matching entrance */
+
+  /* Choreography delays / windows — sequencing, not tween length.
+   * Divider gate also listens for Frieren's leeph:rail {state, holdEndsAt}. */
+  --delay-hero-window: 2.5s;   /* hero owns early load until this */
+  --delay-rail-start: 3s;      /* samples rail may begin (after hero window) */
+  --delay-divider-skip: 3s;    /* skip divider if ≥50% visible in this post-load window */
+  --t-rail-glide: 700ms;       /* samples rail glide */
+  --t-rail-hold: 2.5s;         /* samples rail hold; divider needs ≥ --t-open remaining */
+
+  /* Staggers */
+  --stagger-char: 30ms;
+  --stagger-line: 90ms;
+  --stagger-item: 70ms;
+  --stagger-grid: 100ms;
+
+  /* Named easings — ban raw cubic-bezier in call sites */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* entrances, UI under 600ms */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);       /* reveals ≥ --t-reveal, line rises */
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);    /* travel while visible, wipes, panels */
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);      /* photo drift / slow scale only */
+  --ease-exit: cubic-bezier(0.55, 0.055, 0.675, 0.19); /* leave-for-good, short */
+  --ease-linear: linear;                           /* marquees, scrub progress */
+  --ease-sweep: cubic-bezier(0.333, 0, 0.667, 1);  /* light/sheen travel only — never UI chrome */
+}
