@@ -67,7 +67,7 @@ Add an embed (or a custom code component) with an iframe and a short listener. T
 
 Or load [embed.js](https://trellee2-collab.github.io/leeph-quote-estimator/embed.js) from the deployment. It resizes any iframe with `data-leeph-quote`. The message is only a height. It does not include what the prospect selected.
 
-`?embed=1` turns off the sticky desktop column and the fixed mobile bar, and lets the page grow with its content so the parent page scrolls instead of the frame. Without the listener, the iframe still scrolls on its own if you give it a height.
+`?embed=1` hides the mast and the footer. Below 960px the estimate bar sits in the page instead of fixed to the viewport, so the frame grows and shrinks with each step and with the details disclosure. The desktop ledger stays beside the step. Without the listener, the iframe still scrolls on its own if you give it a height.
 
 The quote button uses `mailto:leeph@leephstudio.com`. Inside an iframe it opens in a new tab so the frame does not navigate away. Allow scripts on the embed. A sandbox without `allow-scripts` and `allow-popups` will block the tool and the email link.
 
