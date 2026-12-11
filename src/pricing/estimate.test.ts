@@ -523,4 +523,19 @@ describe("links and tier changes", () => {
       copyPages: 2,
     });
   });
+
+  it("clears Growth-only multiple forms when switching down to Seed", () => {
+    const fromGrowth = input({
+      tier: "growth",
+      multipleForms: true,
+      contentPages: 6,
+      mainAction: "simple-form",
+    });
+    const seed = withTier(fromGrowth, "seed");
+    expect(seed.multipleForms).toBe(false);
+    expect(seed.tier).toBe("seed");
+    expect(calculate(seed).notices.some((notice) => notice.id === "multiple-forms")).toBe(false);
+
+    expect(withTier(fromGrowth, "essentials").multipleForms).toBe(true);
+  });
 });

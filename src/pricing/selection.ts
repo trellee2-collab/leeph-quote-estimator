@@ -20,7 +20,9 @@ export function withTier(input: EstimateInput, tier: TierId): EstimateInput {
     contentPages,
     copyPages: Math.min(whole(input.copyPages), whole(copyCap)),
     mainAction: DEFAULT_ACTION[tier],
-    multipleForms: tier === "growth" ? true : input.multipleForms,
+    // Growth includes several forms. Seed does not, so dropping back to Seed
+    // clears that choice instead of leaving the Growth notice behind.
+    multipleForms: tier === "growth" ? true : tier === "seed" ? false : input.multipleForms,
     rush: tier === "custom" ? false : input.rush,
     serviceAreaPages: tier === "custom" ? false : input.serviceAreaPages,
     care,
