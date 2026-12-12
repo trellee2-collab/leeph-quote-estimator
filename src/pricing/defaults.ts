@@ -15,7 +15,6 @@ export const DEFAULT_INPUT: EstimateInput = {
   extraReviewRounds: 0,
   rush: false,
   care: "none",
-  askFounding: false,
   readiness: "ready",
 };
 

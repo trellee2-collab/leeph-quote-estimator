@@ -31,7 +31,6 @@ export type EstimateInput = {
   extraReviewRounds: number;
   rush: boolean;
   care: CareId;
-  askFounding: boolean;
   readiness: Readiness;
 };
 
@@ -61,7 +60,6 @@ export type CareQuote = {
   id: Exclude<CareId, "none">;
   cents: number;
   interval: "month" | "year";
-  foundingMonthsFree: number;
 };
 
 export type FramerRequirement = "basic" | "pro" | "basic-or-pro" | "none";
@@ -77,7 +75,6 @@ export type PaymentQuote = {
   kind: PaymentKind;
   parts: PaymentPart[];
   tradesMonthlyNote: boolean;
-  foundingParts: PaymentPart[] | null;
 };
 
 export type Notice = {
@@ -106,5 +103,4 @@ export type Estimate = {
     privacyIncluded: boolean;
   };
   reviewsIncluded: number | null;
-  foundingApplied: boolean;
 };
