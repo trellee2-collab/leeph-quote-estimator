@@ -31,9 +31,7 @@ const ADDON_NOTICES = ["seed-scope", "essentials-existing", "multiple-forms", "n
 const TIMING_NOTICES = ["care-lite-ignored", "custom-care", "custom-rush"];
 
 function noticesFor(estimate: Estimate, ids: readonly string[]): Notice[] {
-  return estimate.notices.filter(
-    (notice) => ids.includes(notice.id) && !notice.id.startsWith("founding") && !/founding/i.test(notice.body),
-  );
+  return estimate.notices.filter((notice) => ids.includes(notice.id));
 }
 
 export function EstimatorApp() {
@@ -53,7 +51,7 @@ export function EstimatorApp() {
   const restoreDetails = useRef(false);
   const copyTimer = useRef<number | null>(null);
 
-  const estimate = useMemo(() => calculate({ ...input, askFounding: false }), [input]);
+  const estimate = useMemo(() => calculate(input), [input]);
   const summary = useMemo(() => buildSummaryText(estimate, contact), [estimate, contact]);
   const mailto = useMemo(() => buildMailto(estimate, contact), [estimate, contact]);
 

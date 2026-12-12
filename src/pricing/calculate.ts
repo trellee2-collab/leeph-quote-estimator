@@ -1,8 +1,6 @@
 import {
   ADDONS,
   CARE_PLANS,
-  FOUNDING_ENDS,
-  FOUNDING_PRICES,
   PAYMENT_THRESHOLD_CENTS,
   TIERS,
   UPGRADES,
@@ -24,19 +22,6 @@ const PAGE_CAP = 30;
 const COPY_CAP = 30;
 const REVIEW_CAP = 10;
 
-export function isoDateInNewYork(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
-export function isFoundingWindowOpen(today: Date): boolean {
-  return isoDateInNewYork(today) <= FOUNDING_ENDS;
-}
-
 export function copywritingCents(pages: number): number {
   const count = whole(pages);
   if (count <= 0) return 0;
@@ -50,20 +35,12 @@ export function extraPageCount(tier: TierId, contentPages: number): number {
   return Math.max(0, whole(contentPages) - included);
 }
 
-export function buildPayment(
-  totalCents: number | null,
-  tier: TierId,
-  foundingLowCents: number | null,
-): PaymentQuote {
+export function buildPayment(totalCents: number | null, tier: TierId): PaymentQuote {
   if (tier === "custom" || totalCents == null) {
-    return { kind: "custom", parts: [], tradesMonthlyNote: false, foundingParts: null };
+    return { kind: "custom", parts: [], tradesMonthlyNote: false };
   }
 
   const tradesMonthlyNote = tier === "optimum" && totalCents < PAYMENT_THRESHOLD_CENTS;
-  const foundingParts =
-    foundingLowCents == null
-      ? null
-      : labeledHalves(foundingLowCents, "At kickoff (50%)", "Before publish (50%)");
 
   if (tier === "seed" && totalCents === TIERS.seed.priceCents) {
     return {
@@ -73,7 +50,6 @@ export function buildPayment(
         { label: "Before publish", cents: 25_000 },
       ],
       tradesMonthlyNote,
-      foundingParts,
     };
   }
 
@@ -85,7 +61,6 @@ export function buildPayment(
         { label: "Before publish", cents: 60_000 },
       ],
       tradesMonthlyNote,
-      foundingParts,
     };
   }
 
@@ -99,7 +74,6 @@ export function buildPayment(
         { label: "Before publish (30%)", cents: publish },
       ],
       tradesMonthlyNote: false,
-      foundingParts,
     };
   }
 
@@ -107,7 +81,6 @@ export function buildPayment(
     kind: "half",
     parts: labeledHalves(totalCents, "At kickoff (50%)", "Before publish (50%)"),
     tradesMonthlyNote,
-    foundingParts,
   };
 }
 
@@ -138,29 +111,10 @@ function framerFor(tier: TierId, hasExistingSite: boolean): FramerRequirement {
   return "basic";
 }
 
-function standardScope(input: EstimateInput, extraPages: number): boolean {
-  const formsFitThePackage = !input.multipleForms || input.tier === "growth";
-  return (
-    formsFitThePackage &&
-    extraPages === 0 &&
-    input.copyPages === 0 &&
-    !input.serviceAreaPages &&
-    !input.logoRefresh &&
-    input.extraReviewRounds === 0 &&
-    !input.rush
-  );
-}
-
-export function calculate(input: EstimateInput, options?: { today?: Date }): Estimate {
-  const today = options?.today ?? new Date();
+export function calculate(input: EstimateInput): Estimate {
   const normalized = normalize(input);
   const tier = TIERS[normalized.tier];
   const extra = extraPageCount(normalized.tier, normalized.contentPages);
-  const windowOpen = isFoundingWindowOpen(today);
-  const foundingTier =
-    normalized.tier === "essentials" || normalized.tier === "optimum" || normalized.tier === "growth";
-  const foundingApplied =
-    normalized.askFounding && windowOpen && foundingTier && standardScope(normalized, extra);
 
   const lines: LineItem[] = [];
 
@@ -229,21 +183,14 @@ export function calculate(input: EstimateInput, options?: { today?: Date }): Est
     .reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
   const oneTimeCents = normalized.tier === "custom" || tier.priceCents == null ? null : pricedSum;
 
-  const display = foundingApplied
-    ? {
-        kind: "range" as const,
-        lowCents: FOUNDING_PRICES[normalized.tier as "essentials" | "optimum" | "growth"],
-        highCents: oneTimeCents ?? tier.priceCents ?? 0,
-      }
-    : oneTimeCents == null
+  const display =
+    oneTimeCents == null
       ? { kind: "quote" as const, addonCents: addOnSubtotal }
       : { kind: "exact" as const, cents: oneTimeCents };
 
-  const careResult = careFor(normalized, foundingApplied);
+  const careResult = careFor(normalized);
   const notices = buildNotices(normalized, {
     extra,
-    windowOpen,
-    foundingApplied,
     ignoredLite: careResult.ignoredLite,
     ignoredCustomCare: careResult.ignoredCustomCare,
   });
@@ -270,11 +217,6 @@ export function calculate(input: EstimateInput, options?: { today?: Date }): Est
       "On a one-page site, a monthly care plan costs more than the build within a year. Care Lite is $150 a year, and other edits are $75 an hour.",
     );
   }
-  if (foundingApplied && !careResult.care) {
-    notes.push(
-      "If a Founding spot is open and you add Care or Care Plus, the first 2 months are free.",
-    );
-  }
 
   return {
     input: normalized,
@@ -284,11 +226,7 @@ export function calculate(input: EstimateInput, options?: { today?: Date }): Est
     display,
     care: careResult.care,
     framer: framerFor(normalized.tier, normalized.hasExistingSite),
-    payment: buildPayment(
-      oneTimeCents,
-      normalized.tier,
-      foundingApplied && display.kind === "range" ? display.lowCents : null,
-    ),
+    payment: buildPayment(oneTimeCents, normalized.tier),
     notices,
     notes,
     turnaround: turnaroundFor(normalized),
@@ -300,7 +238,6 @@ export function calculate(input: EstimateInput, options?: { today?: Date }): Est
       privacyIncluded: tier.privacyIncluded,
     },
     reviewsIncluded: tier.includedReviews,
-    foundingApplied,
   };
 }
 
@@ -313,7 +250,6 @@ function copyLabel(pages: number): string {
 
 function careFor(
   input: EstimateInput,
-  foundingApplied: boolean,
 ): { care: CareQuote | null; ignoredLite: boolean; ignoredCustomCare: boolean } {
   if (input.care === "none") {
     return { care: null, ignoredLite: false, ignoredCustomCare: false };
@@ -325,14 +261,11 @@ function careFor(
     return { care: null, ignoredLite: true, ignoredCustomCare: false };
   }
   const plan = CARE_PLANS[input.care];
-  const foundingMonthsFree =
-    foundingApplied && (input.care === "care" || input.care === "plus") ? 2 : 0;
   return {
     care: {
       id: input.care,
       cents: plan.cents,
       interval: plan.interval,
-      foundingMonthsFree,
     },
     ignoredLite: false,
     ignoredCustomCare: false,
@@ -371,8 +304,6 @@ function buildNotices(
   input: EstimateInput,
   flags: {
     extra: number;
-    windowOpen: boolean;
-    foundingApplied: boolean;
     ignoredLite: boolean;
     ignoredCustomCare: boolean;
   },
@@ -395,11 +326,6 @@ function buildNotices(
       suggestTier: "growth",
       body: "Growth ($4,000) is the package with more than one form. It also includes Careers, Framer CMS, richer motion, and 3 review rounds.",
     });
-  }
-
-  if (input.askFounding && !flags.foundingApplied) {
-    const foundingNotice = foundingDeclineNotice(input, flags);
-    if (foundingNotice) notices.push(foundingNotice);
   }
 
   if (flags.ignoredLite) {
@@ -476,39 +402,4 @@ function seedScopeNotice(input: EstimateInput, extra: number): Notice | null {
     suggestTier: input.hasExistingSite ? "optimum" : "essentials",
     body: parts.join(" "),
   };
-}
-
-function foundingDeclineNotice(
-  input: EstimateInput,
-  flags: { windowOpen: boolean; extra: number },
-): Notice | null {
-  if (!flags.windowOpen) {
-    return {
-      id: "founding-closed",
-      body: "The Founding Client offer ended January 31, 2027. This total is the published price.",
-    };
-  }
-  if (input.tier === "seed") {
-    return {
-      id: "founding-seed",
-      body: "The Founding Client offer does not apply to Seed. The price stays $500.",
-    };
-  }
-  if (input.tier === "custom") {
-    return {
-      id: "founding-custom",
-      body: "Founding Client pricing is for Essentials, Optimum, and Growth. A custom build is quoted on its own.",
-    };
-  }
-  if (!standardScope(input, flags.extra)) {
-    const price =
-      input.tier === "essentials" || input.tier === "optimum" || input.tier === "growth"
-        ? formatMoney(FOUNDING_PRICES[input.tier])
-        : "";
-    return {
-      id: "founding-scope",
-      body: `The Founding Client price for ${TIERS[input.tier].name} is ${price}, and only on the standard package. Extra pages, copy, logo work, service-area pages, extra review rounds, and rush stay at the published rates, so this total does too.`,
-    };
-  }
-  return null;
 }

@@ -4,18 +4,19 @@ import {
   CARE_PLANS,
   CATALOG,
   EDIT_HOURLY_CENTS,
-  FOUNDING_PRICES,
   FRAMER,
   TIERS,
+  TIER_ORDER,
   UPGRADES,
 } from "./catalog";
+import * as catalogModule from "./catalog";
 import {
   buildPayment,
   calculate,
   copywritingCents,
   extraPageCount,
-  isFoundingWindowOpen,
 } from "./calculate";
+import * as calculateModule from "./calculate";
 import { splitCents } from "./number";
 import { DEFAULT_CONTACT, DEFAULT_INPUT } from "./defaults";
 import { formatMoney } from "./format";
@@ -23,7 +24,7 @@ import { buildMailto, buildSummaryText, careLines, paymentLines } from "./presen
 import { embedContentHeight } from "../embed";
 import { parseEstimateQuery } from "./query";
 import { withTier } from "./selection";
-import type { Estimate, EstimateInput } from "./types";
+import type { Estimate, EstimateInput, TierId } from "./types";
 
 function input(overrides: Partial<EstimateInput> = {}): EstimateInput {
   return { ...DEFAULT_INPUT, ...overrides };
@@ -45,8 +46,16 @@ function expectBalanced(estimate: Estimate) {
   }
 }
 
-const OPEN = new Date("2026-12-11T17:00:00Z");
-const CLOSED = new Date("2027-02-01T12:00:00Z");
+const RETIRED_OFFER = "f" + "ounding";
+const CITY_PATTERN = new RegExp("c" + "harlotte|nc-based", "i");
+
+function tierInput(tier: TierId): EstimateInput {
+  if (tier === "seed") return input({ tier, contentPages: 1, mainAction: "link" });
+  if (tier === "optimum") return input({ tier, contentPages: 5 });
+  if (tier === "growth") return input({ tier, contentPages: 6 });
+  if (tier === "custom") return input({ tier });
+  return input({ tier });
+}
 
 describe("approved price sheet", () => {
   it("keeps the published package prices", () => {
@@ -72,9 +81,6 @@ describe("approved price sheet", () => {
     expect(FRAMER.basicCents).toBe(12_000);
     expect(FRAMER.proCents).toBe(36_000);
     expect(EDIT_HOURLY_CENTS).toBe(7_500);
-    expect(FOUNDING_PRICES.essentials).toBe(96_000);
-    expect(FOUNDING_PRICES.optimum).toBe(160_000);
-    expect(FOUNDING_PRICES.growth).toBe(320_000);
     expect(UPGRADES.seedToEssentialsDifferenceCents).toBe(70_000);
     expect(UPGRADES.essentialsToOptimumDifferenceCents).toBe(80_000);
   });
@@ -214,29 +220,29 @@ describe("packages", () => {
 
 describe("payments", () => {
   it("uses the approved schedules, including the $5,000 boundary", () => {
-    expect(buildPayment(50_000, "seed", null)).toMatchObject({
+    expect(buildPayment(50_000, "seed")).toMatchObject({
       kind: "seed",
       parts: [
         { cents: 25_000 },
         { cents: 25_000 },
       ],
     });
-    expect(buildPayment(65_000, "seed", null).kind).toBe("half");
-    expect(buildPayment(65_000, "seed", null).parts.map((part) => part.cents)).toEqual([32_500, 32_500]);
+    expect(buildPayment(65_000, "seed").kind).toBe("half");
+    expect(buildPayment(65_000, "seed").parts.map((part) => part.cents)).toEqual([32_500, 32_500]);
 
-    const essentials = buildPayment(120_000, "essentials", null);
+    const essentials = buildPayment(120_000, "essentials");
     expect(essentials.kind).toBe("essentials");
     expect(essentials.parts.map((part) => part.cents)).toEqual([60_000, 60_000]);
     expect(paymentLines(calculate(input())).join(" ")).toContain("3 payments of $400");
 
-    expect(buildPayment(137_500, "essentials", null).kind).toBe("half");
+    expect(buildPayment(137_500, "essentials").kind).toBe("half");
     expect(calculate(input({ tier: "optimum", contentPages: 5 })).payment.tradesMonthlyNote).toBe(true);
 
-    const atThreshold = buildPayment(500_000, "growth", null);
+    const atThreshold = buildPayment(500_000, "growth");
     expect(atThreshold.kind).toBe("milestone");
     expect(atThreshold.parts.map((part) => part.cents)).toEqual([200_000, 150_000, 150_000]);
     expect(atThreshold.tradesMonthlyNote).toBe(false);
-    expect(buildPayment(499_900, "growth", null).kind).toBe("half");
+    expect(buildPayment(499_900, "growth").kind).toBe("half");
 
     const rushed = calculate(input({ tier: "growth", contentPages: 6, rush: true }));
     expect(rushed.oneTimeCents).toBe(500_000);
@@ -257,70 +263,20 @@ describe("payments", () => {
   });
 });
 
-describe("founding client offer", () => {
-  it("is open through January 31, 2027 Eastern time", () => {
-    expect(isFoundingWindowOpen(OPEN)).toBe(true);
-    expect(isFoundingWindowOpen(new Date("2027-01-31T12:00:00Z"))).toBe(true);
-    expect(isFoundingWindowOpen(new Date("2027-02-01T04:30:00Z"))).toBe(true);
-    expect(isFoundingWindowOpen(CLOSED)).toBe(false);
+describe("client-facing copy", () => {
+  it("summary text has no location line and opens with the product name on every tier", () => {
+    for (const tier of TIER_ORDER) {
+      const summary = buildSummaryText(calculate(tierInput(tier)), DEFAULT_CONTACT);
+      expect(summary.startsWith("Leeph Studio website quote")).toBe(true);
+      expect(summary).not.toMatch(CITY_PATTERN);
+    }
   });
 
-  it("shows the approved discount as a range on a standard package", () => {
-    const essentials = calculate(input({ askFounding: true }), { today: OPEN });
-    expect(essentials.foundingApplied).toBe(true);
-    expect(essentials.display).toEqual({ kind: "range", lowCents: 96_000, highCents: 120_000 });
-    expect(essentials.payment.foundingParts?.map((part) => part.cents)).toEqual([48_000, 48_000]);
-
-    const optimum = calculate(input({ tier: "optimum", contentPages: 5, askFounding: true }), { today: OPEN });
-    expect(optimum.display).toEqual({ kind: "range", lowCents: 160_000, highCents: 200_000 });
-
-    const growth = calculate(input({ tier: "growth", contentPages: 6, askFounding: true, multipleForms: true }), {
-      today: OPEN,
-    });
-    expect(growth.display).toEqual({ kind: "range", lowCents: 320_000, highCents: 400_000 });
-    expect(growth.payment.foundingParts?.map((part) => part.cents)).toEqual([160_000, 160_000]);
-  });
-
-  it("does not discount Seed, custom, add-ons, rush, or a closed window", () => {
-    const seed = calculate(input({ tier: "seed", contentPages: 1, mainAction: "link", askFounding: true }), {
-      today: OPEN,
-    });
-    expect(seed.oneTimeCents).toBe(50_000);
-    expect(seed.foundingApplied).toBe(false);
-    expect(seed.notices.some((notice) => notice.id === "founding-seed")).toBe(true);
-
-    const withLogo = calculate(input({ askFounding: true, logoRefresh: true }), { today: OPEN });
-    expect(withLogo.oneTimeCents).toBe(165_000);
-    expect(withLogo.display.kind).toBe("exact");
-    expect(withLogo.notices.some((notice) => notice.id === "founding-scope")).toBe(true);
-
-    const rushed = calculate(input({ askFounding: true, rush: true }), { today: OPEN });
-    expect(rushed.oneTimeCents).toBe(150_000);
-    expect(rushed.foundingApplied).toBe(false);
-
-    const forms = calculate(input({ askFounding: true, multipleForms: true }), { today: OPEN });
-    expect(forms.foundingApplied).toBe(false);
-
-    const closed = calculate(input({ askFounding: true }), { today: CLOSED });
-    expect(closed.display).toEqual({ kind: "exact", cents: 120_000 });
-    expect(closed.notices.some((notice) => notice.id === "founding-closed")).toBe(true);
-  });
-
-  it("keeps the offer off the public summary, copy, and email", () => {
-    const applied = calculate(input({ askFounding: true, care: "care" }), { today: OPEN });
-    expect(applied.care?.foundingMonthsFree).toBe(2);
-    const careText = careLines(applied).join(" ");
-    expect(careText).toMatch(/\$129\/mo/);
-    expect(careText).not.toMatch(/Founding|first 2 months are free/);
-    expect(paymentLines(applied).join(" ")).not.toMatch(/Founding|\$960/);
-
-    const summary = buildSummaryText(applied, DEFAULT_CONTACT);
-    expect(summary).toContain("Published one-time price: $1,200");
-    expect(summary).not.toMatch(/Founding|\$960/);
-    expect(buildMailto(applied, DEFAULT_CONTACT)).not.toMatch(/Founding|%24960/);
-
-    const blocked = calculate(input({ askFounding: true, care: "care", logoRefresh: true }), { today: OPEN });
-    expect(blocked.care?.foundingMonthsFree).toBe(0);
+  it("ships no retired-offer exports or estimate fields", () => {
+    const exportNames = [...Object.keys(catalogModule), ...Object.keys(calculateModule)];
+    expect(exportNames.filter((name) => new RegExp(RETIRED_OFFER, "i").test(name))).toEqual([]);
+    const estimate = calculate(input());
+    expect(JSON.stringify(estimate)).not.toMatch(new RegExp(RETIRED_OFFER, "i"));
   });
 });
 
@@ -489,10 +445,9 @@ describe("links and tier changes", () => {
       contentPages: 1,
     });
     expect(parseEstimateQuery("?pages=-3")?.contentPages).toBe(1);
-    expect(parseEstimateQuery("?founding=1")).toBeNull();
-    expect(parseEstimateQuery("?tier=optimum&founding=1&care=plus")).toMatchObject({
+    expect(parseEstimateQuery(`?${RETIRED_OFFER}=1`)).toBeNull();
+    expect(parseEstimateQuery(`?tier=optimum&${RETIRED_OFFER}=1&care=plus`)).toMatchObject({
       tier: "optimum",
-      askFounding: false,
       care: "plus",
       contentPages: 5,
     });

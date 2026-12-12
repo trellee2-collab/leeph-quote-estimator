@@ -83,7 +83,6 @@ export function parseEstimateQuery(search: string): EstimateInput | null {
   if (params.has("reviews")) next.extraReviewRounds = clamp(whole(Number(params.get("reviews"))), 0, 6);
   if (params.has("rush")) next.rush = flag(params.get("rush"));
   if (isOneOf(params.get("care"), CARE)) next.care = params.get("care") as CareId;
-  next.askFounding = false;
   if (isOneOf(params.get("ready"), READY)) next.readiness = params.get("ready") as Readiness;
 
   return next;

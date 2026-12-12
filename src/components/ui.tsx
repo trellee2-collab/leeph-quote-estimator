@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { CARE_PLANS, TIERS } from "../pricing/catalog";
 import { formatCarePrice, formatMoney } from "../pricing/format";
-import { careLines, framerLines, paymentLines, publicNotes } from "../pricing/present";
+import { careLines, framerLines, paymentLines } from "../pricing/present";
 import type { Estimate, Notice, TierId } from "../pricing/types";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -266,7 +266,7 @@ export function FinePrint({ estimate, openFirst = false }: { estimate: Estimate;
     { title: "You also pay", lines: framerLines(estimate) },
     { title: "Timing", lines: estimate.turnaround },
     { title: `Included with ${TIERS[estimate.input.tier].name}`, lines: [...estimate.included] },
-    { title: "Good to know", lines: publicNotes(estimate) },
+    { title: "Good to know", lines: estimate.notes },
   ].filter((block) => block.lines.length > 0);
 
   return (

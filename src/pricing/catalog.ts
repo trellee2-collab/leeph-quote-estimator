@@ -54,14 +54,6 @@ export const EDIT_HOURLY_CENTS = 7_500;
 
 export const PAYMENT_THRESHOLD_CENTS = 500_000;
 
-export const FOUNDING_ENDS = "2027-01-31";
-
-export const FOUNDING_PRICES: Record<"essentials" | "optimum" | "growth", number> = {
-  essentials: 96_000,
-  optimum: 160_000,
-  growth: 320_000,
-};
-
 export const UPGRADES = {
   seedCreditCents: 50_000,
   seedToEssentialsDifferenceCents: 70_000,
@@ -213,7 +205,5 @@ export const CATALOG = {
   care: CARE_PLANS,
   framer: FRAMER,
   editHourlyCents: EDIT_HOURLY_CENTS,
-  foundingPrices: FOUNDING_PRICES,
-  foundingEnds: FOUNDING_ENDS,
   upgrades: UPGRADES,
 } as const;

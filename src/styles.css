@@ -204,6 +204,7 @@ details.more .more-body{padding:0 0 16px 20px}
   .ledger{display:none}
   .bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;align-items:center;gap:12px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--hair)}
   .bar .sum{all:unset;box-sizing:border-box;flex:1;min-width:0;min-height:var(--tap);display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+  .bar .sum:focus-visible{box-shadow:var(--focus);border-radius:var(--radius)}
   .bar .bar-price{font:500 26px/1 var(--font-serif);letter-spacing:-.01em}
   .bar .bar-sub{font-size:var(--t-micro);color:var(--ink-2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bar .bar-sub u{text-decoration-color:var(--control);text-underline-offset:3px}

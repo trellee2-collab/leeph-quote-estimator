@@ -116,18 +116,6 @@ function gbpLine(estimate: Estimate): string {
   return "Google Business Profile: not requested beyond the package.";
 }
 
-function isPublicLine(line: string): boolean {
-  return !/founding/i.test(line);
-}
-
-export function publicNotes(estimate: Estimate): string[] {
-  return estimate.notes.filter(isPublicLine);
-}
-
-export function publicNotices(estimate: Estimate): Estimate["notices"] {
-  return estimate.notices.filter((notice) => !notice.id.startsWith("founding") && isPublicLine(notice.body));
-}
-
 function blank(value: string): string {
   const clean = value.replace(/\s+/g, " ").trim();
   return clean.length > 0 ? clean : "Not given";
@@ -143,7 +131,7 @@ export function buildSummaryText(estimate: Estimate, contact: Contact): string {
 
   const lines = [
     "Leeph Studio website quote",
-    "Charlotte, NC-based. Working with businesses anywhere.",
+    "Working with businesses anywhere.",
     "",
     `Package: ${tier.name}`,
     priceLead(estimate),
@@ -183,8 +171,8 @@ export function buildSummaryText(estimate: Estimate, contact: Contact): string {
     ...estimate.included.map((line) => `- ${line}`),
     "",
     "Notes",
-    ...publicNotes(estimate).map((line) => `- ${line}`),
-    ...publicNotices(estimate).map((notice) => `- ${notice.body}`),
+    ...estimate.notes.map((line) => `- ${line}`),
+    ...estimate.notices.map((notice) => `- ${notice.body}`),
     "",
     `Phone call requested: ${contact.callRequested ? "Yes" : "No"}`,
     `Name: ${blank(contact.name)}`,
